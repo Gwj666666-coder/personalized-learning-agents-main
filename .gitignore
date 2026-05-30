@@ -1,0 +1,38 @@
+# === 操作系统 ===
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# === 环境变量 & 密钥 ===
+.env
+.env.local
+backend/api_config.json
+
+# === 日志 ===
+*.log
+logs/
+
+# === 临时文件 ===
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+
+# === IDE ===
+.vscode/
+.idea/
+
+# === Python ===
+__pycache__/
+*.pyc
+*.pyo
+backend/venv/
+
+# === Node ===
+frontend/node_modules/
+frontend/dist/
+
+# === 数据库 & 向量数据 ===
+learning.db
+chroma_data/
