@@ -7,6 +7,7 @@ from core.llm_client import chat_completion
 from models.student import StudentProfile
 from models.quiz_record import QuizRecord
 from models.conversation import Conversation, ChatMessage
+from models.mistake_question import MistakeQuestion
 from schemas.student import ProfileCreate, ProfileResponse, QuestionnaireRequest
 from agents.base import AgentState
 from agents.profile_agent import ProfileAgent
@@ -284,11 +285,24 @@ async def rebuild_profile(user_id: str):
             avg = sum(r.score for r in quiz_records) / total
             quiz_text = f"共{total}次答题，平均正确率{avg:.0%}"
 
+        mistakes = db.query(MistakeQuestion).filter(
+            MistakeQuestion.user_id == user_id
+        ).order_by(MistakeQuestion.created_at.desc()).limit(100).all()
+
+        mistake_text = "暂无错题记录"
+        if mistakes:
+            parts = []
+            for m in mistakes[:20]:
+                q = m.question.get("question", "") if m.question else ""
+                parts.append(f"答错题：{q[:100]}（正确答案：{m.correct_answer}，学生答案：{m.user_answer}）")
+            mistake_text = "\n".join(parts) if parts else "暂无错题记录"
+
         prompt = """你是一个学生画像分析专家。根据以下数据综合分析学生，只返回JSON。
 
 旧画像：{old_profile}
 对话记录：{chat}
 答题统计：{quiz}
+错题记录：{mistakes}
 
 返回格式：
 {{
@@ -333,7 +347,7 @@ async def rebuild_profile(user_id: str):
 规则：
 - 旧画像是重要先验，除非新证据强，尽量保留稳定信息
 - knowledge_base 基于答题正确率修正
-- weak_points 根据答题错误和对话中反复问的概念抽取
+- weak_points 根据错题记录、答题错误和对话中反复问的概念综合抽取
 - 若信息不足，优先沿用旧画像字段，避免留空
 - 只返回JSON，不要其他内容"""
 
@@ -342,6 +356,7 @@ async def rebuild_profile(user_id: str):
                 old_profile=json.dumps(old_profile_data or {}, ensure_ascii=False),
                 chat=chat_summary[:3000],
                 quiz=quiz_text,
+                mistakes=mistake_text,
             )}
         ], temperature=0.3)
 
@@ -392,6 +407,7 @@ async def rebuild_profile(user_id: str):
             "data_sources": {
                 "conversations_analyzed": len(convs),
                 "quiz_records_analyzed": len(quiz_records),
+                "mistakes_analyzed": len(mistakes),
                 "old_profile_loaded": old is not None,
             },
         }

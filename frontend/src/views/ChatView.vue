@@ -30,6 +30,7 @@ interface Message {
   content: string
   streaming?: boolean
   uid: number
+  time: string
 }
 
 interface ConvItem {
@@ -152,6 +153,40 @@ function renderProcessedContent(content: string): string {
 
 function escapeHtml(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+function formatConvTime(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const now = new Date()
+  const diffMs = now.getTime() - d.getTime()
+  const diffMin = Math.floor(diffMs / 60000)
+  if (diffMin < 1) return '刚刚'
+  if (diffMin < 60) return `${diffMin}分钟前`
+  const diffHour = Math.floor(diffMin / 60)
+  if (diffHour < 24) return `${diffHour}小时前`
+  const diffDay = Math.floor(diffHour / 24)
+  if (diffDay < 7) return `${diffDay}天前`
+  const m = d.getMonth() + 1
+  const day = d.getDate()
+  return `${m}/${day}`
+}
+
+function formatMsgTime(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const msgDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+  const diffDays = Math.floor((today.getTime() - msgDay.getTime()) / 86400000)
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  const time = `${hh}:${mm}`
+  if (diffDays === 0) return `今天 ${time}`
+  if (diffDays === 1) return `昨天 ${time}`
+  const m = d.getMonth() + 1
+  const day = d.getDate()
+  return `${m}/${day} ${time}`
 }
 
 const codeBlocks = ref<Record<string, string>>({})
@@ -288,11 +323,12 @@ async function switchConversation(id: number) {
   showConvList.value = false
   try {
     const r = await api.get(`/conversations/${id}/messages`)
-    messages.value = r.data.items.map((m: { role: string; content: string }) => ({
+    messages.value = r.data.items.map((m: { role: string; content: string; created_at?: string }) => ({
       role: m.role as 'user' | 'assistant',
       content: m.content,
       streaming: false,
       uid: msgUid++,
+      time: m.created_at || '',
     }))
     rebuildQuestionHistory()
     scrollToBottom()
@@ -336,14 +372,14 @@ function sendMessage() {
     .filter((m) => !m.streaming)
     .map((m) => ({ role: m.role, content: m.content }))
 
-  messages.value.push({ role: 'user', content: text, uid: msgUid++ })
+  messages.value.push({ role: 'user', content: text, uid: msgUid++, time: new Date().toISOString() })
   questionHistory.value.push({ summary: generateSummary(text), index: messages.value.length - 1 })
   saveMessage('user', text)
   inputText.value = ''
   scrollToBottom()
 
   const msgIdx = messages.value.length
-  const assistant: Message = { role: 'assistant', content: '', streaming: true, uid: msgUid++ }
+  const assistant: Message = { role: 'assistant', content: '', streaming: true, uid: msgUid++, time: new Date().toISOString() }
   messages.value.push(assistant)
   isStreaming.value = true
 
@@ -496,7 +532,7 @@ function regenerateMessage(aiIndex: number) {
                 >
                   <div class="conv-item">
                     <span class="conv-title">{{ c.title }}</span>
-                    <span class="conv-meta">{{ c.msg_count }}条</span>
+                    <span class="conv-meta">{{ formatConvTime(c.updated_at) }}</span>
                     <el-button
                       size="small"
                       type="danger"
@@ -527,6 +563,7 @@ function regenerateMessage(aiIndex: number) {
           :id="`msg-${i}`"
           :class="['message', msg.role, { highlight: i === highlightIndex }]"
         >
+          <div v-if="msg.role === 'user' && msg.time" class="msg-time">{{ formatMsgTime(msg.time) }}</div>
           <div
             class="message-content"
             v-if="msg.role === 'assistant' && !msg.streaming"
@@ -794,6 +831,20 @@ function regenerateMessage(aiIndex: number) {
 
 .message { margin-bottom: 16px; }
 
+.msg-time {
+  font-size: 11px;
+  color: #c0c4cc;
+  margin-bottom: 3px;
+}
+
+.msg-time.user {
+  text-align: right;
+}
+
+.msg-time.assistant {
+  text-align: left;
+}
+
 .message-actions {
   display: flex;
   gap: 2px;
@@ -808,7 +859,6 @@ function regenerateMessage(aiIndex: number) {
 
 .message.user .message-actions {
   justify-content: flex-end;
-  margin-right: 2px;
 }
 
 .message.assistant .message-actions {
@@ -839,14 +889,16 @@ function regenerateMessage(aiIndex: number) {
 .message.user .message-content {
   background: #409eff;
   color: #fff;
-  margin-left: 60px;
+  margin-left: auto;
+  max-width: 75%;
   border-radius: 12px 4px 12px 12px;
 }
 
 .message.assistant .message-content {
   background: #f0f2f5;
   color: #303133;
-  margin-right: 60px;
+  margin-right: auto;
+  max-width: 85%;
   border-radius: 4px 12px 12px 12px;
 }
 
@@ -863,6 +915,7 @@ function regenerateMessage(aiIndex: number) {
   padding: 12px 16px;
   line-height: 1.6;
   word-break: break-word;
+  text-align: left;
 }
 
 .message-content :deep(h1),
@@ -870,15 +923,16 @@ function regenerateMessage(aiIndex: number) {
 .message-content :deep(h3) {
   margin: 12px 0 8px;
   font-weight: 600;
+  text-align: left;
 }
 
 .message-content :deep(h1) { font-size: 20px; }
 .message-content :deep(h2) { font-size: 17px; }
 .message-content :deep(h3) { font-size: 15px; }
-.message-content :deep(p) { margin: 10px 0; }
+.message-content :deep(p) { margin: 10px 0; text-align: left; }
 .message-content :deep(ul),
-.message-content :deep(ol) { padding-left: 20px; margin: 10px 0; }
-.message-content :deep(li) { margin: 6px 0; line-height: 1.7; }
+.message-content :deep(ol) { padding-left: 20px; margin: 10px 0; text-align: left; }
+.message-content :deep(li) { margin: 6px 0; line-height: 1.7; text-align: left; }
 
 .message-content :deep(code) {
   background: rgba(0, 0, 0, 0.06);

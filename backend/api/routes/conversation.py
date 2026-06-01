@@ -25,8 +25,8 @@ def list_conversations(
             {
                 "id": c.id,
                 "title": c.title,
-                "created_at": c.created_at.isoformat() if c.created_at else None,
-                "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+                "created_at": c.created_at.replace(tzinfo=timezone.utc).isoformat() if c.created_at else None,
+                "updated_at": c.updated_at.replace(tzinfo=timezone.utc).isoformat() if c.updated_at else None,
                 "msg_count": db.query(ChatMessage).filter(
                     ChatMessage.conversation_id == c.id
                 ).count(),
@@ -55,7 +55,7 @@ def get_messages(conv_id: int, db: Session = Depends(get_db)):
     )
     return {
         "items": [
-            {"role": m.role, "content": m.content, "id": m.id}
+            {"role": m.role, "content": m.content, "id": m.id, "created_at": m.created_at.replace(tzinfo=timezone.utc).isoformat() if m.created_at else None}
             for m in msgs
         ]
     }
@@ -68,9 +68,10 @@ def add_message(conv_id: int, role: str, content: str, db: Session = Depends(get
 
     conv = db.query(Conversation).get(conv_id)
     if conv:
-        conv.updated_at = datetime.now(timezone.utc)
-        if role == "user" and conv.title == "新对话":
-            conv.title = content[:30]
+        if role == "user":
+            conv.updated_at = datetime.now(timezone.utc)
+            if conv.title == "新对话":
+                conv.title = content[:30]
 
     db.commit()
     return {"ok": True, "id": msg.id}

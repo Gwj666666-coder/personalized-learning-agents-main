@@ -12,7 +12,7 @@ const menuItems = [
   { path: '/profile', label: '学习画像', icon: 'UserFilled' },
   { path: '/resources', label: '学习资源', icon: 'Document' },
   { path: '/mistakes', label: '错题本', icon: 'CollectionTag' },
-  { path: '/path', label: '学习路径', icon: 'Guide' },
+  { path: '/path', label: '专注淀粉肠', icon: 'Food' },
   { path: '/config', label: 'API 配置', icon: 'Setting' },
 ]
 

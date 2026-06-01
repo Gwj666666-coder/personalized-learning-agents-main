@@ -70,7 +70,7 @@ async function doRebuildProfile() {
   rebuildLoading.value = true
   try {
     const r = await api.post('/profile/rebuild', null, { params: { user_id: userStore.userId } })
-    ElMessage.success(`画像已重新构建（分析 ${r.data.data_sources?.conversations_analyzed || 0} 个对话、${r.data.data_sources?.quiz_records_analyzed || 0} 条答题记录）`)
+    ElMessage.success(`画像已重新构建（分析 ${r.data.data_sources?.conversations_analyzed || 0} 个对话、${r.data.data_sources?.quiz_records_analyzed || 0} 条答题记录、${r.data.data_sources?.mistakes_analyzed || 0} 条错题记录）`)
     showRebuildDialog.value = false
     loadProfile()
   } catch { ElMessage.error('智能重建失败，请手动构建') }
@@ -217,6 +217,7 @@ const courseRadarData = computed(() => {
       <ul class="rebuild-sources">
         <li><el-icon><component :is="'ChatDotRound'" /></el-icon> 历史对话记录</li>
         <li><el-icon><component :is="'EditPen'" /></el-icon> 答题记录与正确率</li>
+        <li><el-icon><component :is="'WarningFilled'" /></el-icon> 错题本记录</li>
       </ul>
       <p class="rebuild-warn">
         <el-icon><component :is="'WarningFilled'" /></el-icon>

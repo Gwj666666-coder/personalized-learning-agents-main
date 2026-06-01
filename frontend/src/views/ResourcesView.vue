@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import api from '../api'
 import { useUserStore } from '../stores/user'
 import { useEventStore } from '../stores/event'
@@ -21,7 +21,20 @@ const genTypes = ref<string[]>(['article'])
 const genLoading = ref(false)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 
-const resourceTypes = ['', 'article', 'quiz', 'code', 'mindmap', 'ppt', 'video', 'evaluation']
+const TYPE_ORDER = ['quiz', 'ppt', 'article', 'code', 'mindmap', 'video', 'evaluation']
+
+const groupedResources = computed(() => {
+  const groups: { type: string; label: string; items: any[] }[] = []
+  for (const t of TYPE_ORDER) {
+    const filtered = typeFilter.value ? resources.value.filter(r => r.resource_type === typeFilter.value) : resources.value
+    const groupItems = filtered.filter(r => r.resource_type === t)
+    if (groupItems.length > 0) {
+      groups.push({ type: t, label: typeLabel(t), items: groupItems })
+    }
+  }
+  return groups
+})
+
 const genTypeOptions = [
   { value: 'article', label: '文章' },
   { value: 'quiz', label: '题库' },
@@ -101,7 +114,8 @@ function typeTag(t: string) {
 
     <div class="toolbar">
       <el-select v-model="typeFilter" placeholder="全部类型" @change="loadResources" style="width: 160px">
-        <el-option v-for="t in resourceTypes" :key="t" :label="t || '全部'" :value="t" />
+        <el-option label="全部" value="" />
+        <el-option v-for="t in TYPE_ORDER" :key="t" :label="typeLabel(t)" :value="t" />
       </el-select>
       <el-button @click="loadResources" style="margin-left: 8px">刷新</el-button>
       <el-button type="primary" @click="showGenDialog = true" style="margin-left: auto">+ 生成资源</el-button>
@@ -119,14 +133,22 @@ function typeTag(t: string) {
       </div>
     </div>
 
-    <div v-else class="resource-list">
+    <div v-else class="resource-sections">
       <el-empty v-if="resources.length === 0" description="暂无资源，点击「+ 生成资源」开始" />
-      <div v-for="r in resources" :key="r.id" class="resource-card" @click="viewResource(r)">
-        <div class="card-header">
-          <el-tag :type="typeTag(r.resource_type)" size="small">{{ typeLabel(r.resource_type) }}</el-tag>
-          <span class="card-date">{{ r.created_at?.slice(0, 10) }}</span>
+
+      <div v-for="group in groupedResources" :key="group.type" class="resource-section">
+        <div class="section-header">
+          <el-tag :type="typeTag(group.type)" size="small">{{ group.label }}</el-tag>
+          <span class="section-count">{{ group.items.length }}个</span>
         </div>
-        <h4 class="card-title">{{ r.title }}</h4>
+        <div class="resource-list">
+          <div v-for="r in group.items" :key="r.id" class="resource-card" @click="viewResource(r)">
+            <div class="card-header">
+              <span class="card-date">{{ r.created_at?.slice(0, 10) }}</span>
+            </div>
+            <h4 class="card-title">{{ r.title }}</h4>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -154,6 +176,21 @@ function typeTag(t: string) {
 .page-title { margin-bottom: 24px; color: #303133; }
 .toolbar { display: flex; align-items: center; margin-bottom: 20px; }
 .loading-box { height: 200px; }
+
+.resource-sections { display: flex; flex-direction: column; gap: 24px; }
+
+.resource-section { }
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.section-count { font-size: 12px; color: #c0c4cc; }
 
 .resource-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
 
