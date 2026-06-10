@@ -217,8 +217,50 @@ function typeLabel(t: string) {
 }
 
 function typeTag(t: string) {
-  const map: Record<string, string> = { article: '', quiz: 'warning', code: 'success', mindmap: 'info', ppt: 'danger', video: '', evaluation: 'info' }
-  return map[t] || ''
+  const map: Record<string, string> = { article: 'primary', quiz: 'warning', code: 'success', mindmap: 'info', ppt: 'danger', video: 'info', evaluation: 'info' }
+  return map[t] || 'info'
+}
+
+async function generateQuick(seed: { course: string; topic: string }, type: string) {
+  genTopic.value = seed.topic
+  genTypes.value = [type]
+  genDifficulty.value = '中等'
+  genQuestionCount.value = 5
+  await startGenerate()
+}
+
+async function generateStarterPack() {
+  if (!userStore.userId) return
+  starterLoading.value = true
+  try {
+    const r = await api.post('/resources/generate/starter', null, { params: { user_id: userStore.userId } })
+    ElMessage.success(`已生成 ${r.data.generated || 0} 个资源`)
+    await loadResources()
+  } catch {
+    ElMessage.error('生成失败')
+  } finally { starterLoading.value = false }
+}
+
+async function startGenerate() {
+  if (!genTopic.value.trim()) { ElMessage.warning('请输入主题'); return }
+  if (genTypes.value.length === 0) { ElMessage.warning('请选择资源类型'); return }
+  genLoading.value = true
+  try {
+    for (const t of genTypes.value) {
+      await api.post('/resources/generate', {
+        user_id: userStore.userId,
+        resource_type: t,
+        topic: genTopic.value.trim(),
+        difficulty: genDifficulty.value,
+        question_count: genQuestionCount.value,
+      })
+    }
+    ElMessage.success('生成完成')
+    showGenDialog.value = false
+    await loadResources()
+  } catch {
+    ElMessage.error('生成失败')
+  } finally { genLoading.value = false }
 }
 
 const resourceTypeOrder = ['article', 'quiz', 'code', 'mindmap', 'ppt', 'video', 'evaluation']

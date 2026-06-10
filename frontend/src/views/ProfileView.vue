@@ -4,9 +4,10 @@ import { useRouter } from 'vue-router'
 import api from '../api'
 import ProfileRadar from '../components/profile/ProfileRadar.vue'
 import ProfileQuestionnaire from '../components/profile/ProfileQuestionnaire.vue'
+import { ElMessage } from 'element-plus'
+import { CircleCheck, ChatDotRound, EditPen, Timer, WarningFilled } from '@element-plus/icons-vue'
 import { useUserStore } from '../stores/user'
 import { useEventStore } from '../stores/event'
-import { ElMessage } from 'element-plus'
 
 const userStore = useUserStore()
 const eventStore = useEventStore()

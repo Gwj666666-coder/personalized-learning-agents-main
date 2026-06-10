@@ -9,6 +9,7 @@ import MarkdownIt from 'markdown-it'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { ElMessage } from 'element-plus'
+import { ArrowDown, Delete } from '@element-plus/icons-vue'
 
 const md = new MarkdownIt({ html: false, breaks: true, linkify: true })
 const userStore = useUserStore()
