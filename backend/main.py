@@ -55,6 +55,19 @@ def _ensure_mistake_analysis_column():
 
 _ensure_mistake_analysis_column()
 
+
+def _ensure_mistake_wrong_count_columns():
+    with engine.connect() as conn:
+        cols = {c[1] for c in conn.exec_driver_sql("PRAGMA table_info(mistake_questions)").fetchall()}
+        if "wrong_count" not in cols:
+            conn.exec_driver_sql("ALTER TABLE mistake_questions ADD COLUMN wrong_count INTEGER DEFAULT 1")
+        if "last_wrong_at" not in cols:
+            conn.exec_driver_sql("ALTER TABLE mistake_questions ADD COLUMN last_wrong_at DATETIME")
+        conn.commit()
+
+
+_ensure_mistake_wrong_count_columns()
+
 app = FastAPI(title="个性化学习智能体系统")
 
 app.add_middleware(
